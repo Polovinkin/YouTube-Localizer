@@ -151,6 +151,18 @@
                     <div>
                         <h2>Translation Settings</h2>
                     </div>
+                    <a id="refreshLibraryBtn"
+                       class="refresh-library-button"
+                       href="{{ url_for('home', page=current_page, video_filter=video_filter, retry_youtube=1) }}"
+                       aria-label="Refresh video titles and descriptions from YouTube">
+                        <span class="refresh-library-title">
+                            <span class="refresh-library-icon" aria-hidden="true">↻</span>
+                            <span class="refresh-library-label">Refresh from YouTube</span>
+                        </span>
+                        <span class="refresh-library-description">
+                            If you edited metadata on YT after loading the app
+                        </span>
+                    </a>
                 </div>
 
                 <div class="translation-settings-layout">
@@ -2080,6 +2092,25 @@
         const languagePanel = button.closest('.video-card').querySelector('.show-hide');
         const isOpen = languagePanel.classList.toggle('is-open');
         button.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    const refreshLibraryBtn = document.getElementById('refreshLibraryBtn');
+    if (refreshLibraryBtn) {
+        refreshLibraryBtn.addEventListener('click', event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                return;
+            }
+            if (refreshLibraryBtn.classList.contains('is-refreshing')) {
+                event.preventDefault();
+                return;
+            }
+            refreshLibraryBtn.classList.add('is-refreshing');
+            refreshLibraryBtn.setAttribute('aria-busy', 'true');
+            const label = refreshLibraryBtn.querySelector('.refresh-library-label');
+            if (label) {
+                label.textContent = 'Refreshing from YouTube…';
+            }
+        });
     }
 </script>
 

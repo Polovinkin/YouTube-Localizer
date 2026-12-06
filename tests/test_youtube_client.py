@@ -111,6 +111,89 @@ class VideoFilteringTests(unittest.TestCase):
         self.assertEqual(video.default_language_code, "en")
         self.assertEqual(video.default_language_name, "English")
 
+    def test_selected_video_metadata_refresh_updates_title_and_description(self):
+        response = {
+            "items": [
+                {
+                    "id": "video-id",
+                    "snippet": {
+                        "title": "Walk around Yeosu",
+                        "description": "Updated description",
+                        "defaultLanguage": "en",
+                    },
+                    "localizations": {},
+                }
+            ]
+        }
+
+        class FakeVideosResource:
+            def list(self, **kwargs):
+                return SimpleNamespace(execute=lambda: response)
+
+        client = YouTubeClient.__new__(YouTubeClient)
+        client.youtube = SimpleNamespace(videos=lambda: FakeVideosResource())
+        client.code_to_name = {"en": "English"}
+        video = Video("Old title", "video-id", "Old description", "", [])
+
+        self.assertTrue(client.refresh_video_language_metadata([video]))
+        self.assertEqual(video.video_title, "Walk around Yeosu")
+        self.assertEqual(video.description, "Updated description")
+
+    def test_load_video_inventory_prefers_videos_list_snippet_over_playlist_snippet(self):
+        playlist_response = {
+            "items": [
+                {
+                    "snippet": {
+                        "resourceId": {"videoId": "video-id"},
+                        "title": "Stale playlist title",
+                        "description": "Stale playlist description",
+                        "thumbnails": {"default": {"url": "old.jpg"}},
+                    }
+                }
+            ]
+        }
+        videos_response = {
+            "items": [
+                {
+                    "id": "video-id",
+                    "snippet": {
+                        "title": "Fresh YouTube title",
+                        "description": "Fresh YouTube description",
+                        "thumbnails": {"maxres": {"url": "fresh.jpg"}},
+                        "defaultLanguage": "en",
+                    },
+                    "contentDetails": {"duration": "PT10M"},
+                    "localizations": {"es": {}},
+                    "status": {"uploadStatus": "processed"},
+                    "processingDetails": {"processingStatus": "succeeded"},
+                }
+            ]
+        }
+
+        class FakePlaylistItemsResource:
+            def list(self, **kwargs):
+                return SimpleNamespace(execute=lambda num_retries=0: playlist_response)
+
+        class FakeVideosResource:
+            def list(self, **kwargs):
+                return SimpleNamespace(execute=lambda num_retries=0: videos_response)
+
+        client = YouTubeClient.__new__(YouTubeClient)
+        client.video_inventory = []
+        client.uploads_id = "UU123"
+        client.error_code = ""
+        client.youtube = SimpleNamespace(
+            playlistItems=lambda: FakePlaylistItemsResource(),
+            videos=lambda: FakeVideosResource(),
+        )
+
+        client.load_video_inventory()
+
+        self.assertEqual(len(client.video_inventory), 1)
+        self.assertEqual(client.video_inventory[0].video_title, "Fresh YouTube title")
+        self.assertEqual(client.video_inventory[0].description, "Fresh YouTube description")
+        self.assertEqual(client.video_inventory[0].thumbnail_url, "fresh.jpg")
+
 
 if __name__ == "__main__":
     unittest.main()

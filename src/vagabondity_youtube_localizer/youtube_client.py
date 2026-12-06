@@ -522,9 +522,10 @@ class YouTubeClient:
                     snippet = item["snippet"]
                     video_id = snippet["resourceId"]["videoId"]
                     details = details_by_id.get(video_id, {})
+                    details_snippet = details.get("snippet", {})
                     localizations = self._localization_codes(details)
                     default_language_code = normalize_language_code(
-                        details.get("snippet", {}).get("defaultLanguage")
+                        details_snippet.get("defaultLanguage")
                     )
                     duration_seconds = parse_iso8601_duration(
                         details.get("contentDetails", {}).get("duration")
@@ -533,12 +534,26 @@ class YouTubeClient:
                     processing_status = details.get("processingDetails", {}).get(
                         "processingStatus"
                     )
+                    title = (
+                        details_snippet.get("title")
+                        if "title" in details_snippet
+                        else snippet.get("title", "Untitled video")
+                    )
+                    description = (
+                        details_snippet.get("description")
+                        if "description" in details_snippet
+                        else snippet.get("description", "")
+                    )
+                    thumbnail_url = (
+                        best_thumbnail_url(details_snippet.get("thumbnails", {}))
+                        or best_thumbnail_url(snippet.get("thumbnails", {}))
+                    )
                     self.video_inventory.append(
                         Video(
-                            snippet.get("title", "Untitled video"),
+                            title,
                             video_id,
-                            snippet.get("description", ""),
-                            best_thumbnail_url(snippet.get("thumbnails", {})),
+                            description,
+                            thumbnail_url,
                             localizations,
                             duration_seconds,
                             default_language_code=default_language_code,
@@ -574,9 +589,18 @@ class YouTubeClient:
                     video = videos_by_id.get(item.get("id"))
                     if video is None:
                         continue
+                    snippet = item.get("snippet", {})
+                    if "title" in snippet:
+                        video.video_title = snippet["title"]
+                    if "description" in snippet:
+                        video.description = snippet["description"]
+                    if "thumbnails" in snippet:
+                        thumbnail_url = best_thumbnail_url(snippet["thumbnails"])
+                        if thumbnail_url:
+                            video.thumbnail_url = thumbnail_url
                     video.current_languages = self._localization_codes(item)
                     video.default_language_code = normalize_language_code(
-                        item.get("snippet", {}).get("defaultLanguage")
+                        snippet.get("defaultLanguage")
                     )
                     video.default_language_name = self.code_to_name.get(
                         video.default_language_code
