@@ -4,13 +4,22 @@ import json
 import os
 import tempfile
 from threading import RLock
-from datetime import date
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 GOOGLE_FREE_MONTHLY_CHARACTERS = 500_000
 GOOGLE_MONTHLY_SAFETY_LIMIT = 490_000
+GOOGLE_BILLING_TIMEZONE_NAME = "America/Los_Angeles"
 DEFAULT_USAGE_PATH = Path("config/usage.json")
+
+
+def _google_billing_timezone():
+    try:
+        return ZoneInfo(GOOGLE_BILLING_TIMEZONE_NAME)
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=-8))
 
 
 class GoogleUsageLimitError(RuntimeError):
@@ -26,8 +35,10 @@ class GoogleUsageTracker:
         self._usage_path = Path(usage_path)
 
     @staticmethod
-    def _current_period():
-        return date.today().strftime("%Y-%m")
+    def _current_period(now=None):
+        tz = _google_billing_timezone()
+        current_time = now.astimezone(tz) if now is not None else datetime.now(tz)
+        return current_time.strftime("%Y-%m")
 
     def _read(self):
         try:
@@ -124,5 +135,5 @@ class GoogleUsageTracker:
             "remaining": max(0, limit - used),
             "safety_limit_enabled": enabled,
             "period": data["period"],
-            "message": "Usage from this application during the current month.",
+            "message": "Usage from this application during the current Google billing month (Pacific Time).",
         }
