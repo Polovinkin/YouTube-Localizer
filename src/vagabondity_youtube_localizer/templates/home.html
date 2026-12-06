@@ -1309,6 +1309,7 @@
                 || !supportedProviders.includes(selectedProvider)
             );
             const hasEligibleVideos = unavailableCount < selectedCount && !providerUnavailable;
+            const willReplaceExisting = overwrite && hasEligibleVideos && localizedCount > 0;
             const statuses = [];
 
             if (providerSupportUnknown) {
@@ -1337,12 +1338,12 @@
                         : `Source for ${defaultCount} of ${selectedCount}`
                 );
             }
-            if (localizedCount > 0) {
+            if (localizedCount > 0 && !defaultForAll) {
                 if (localizedForAll) {
-                    statuses.push(overwrite ? 'Will replace' : 'Already published');
+                    statuses.push(willReplaceExisting ? 'Will replace' : 'Already published');
                 } else {
                     statuses.push(
-                        overwrite
+                        willReplaceExisting
                             ? `Will replace ${localizedCount} of ${selectedCount}`
                             : `Published for ${localizedCount} of ${selectedCount}`
                     );
@@ -1351,12 +1352,12 @@
 
             languageSelectors[i].disabled = !hasEligibleVideos;
             if (!hasEligibleVideos) languageSelectors[i].checked = false;
-            languageName.style.textDecoration = localizedForAll && !overwrite ? 'line-through' : 'none';
+            languageName.style.textDecoration = !defaultForAll && localizedForAll && !overwrite ? 'line-through' : 'none';
             languageLabels[i].title = statuses.join('. ');
             languageStatus.textContent = statuses.join(' · ');
             languageOption.classList.toggle('has-status', statuses.length > 0);
-            languageOption.classList.toggle('is-existing', localizedCount > 0);
-            languageOption.classList.toggle('is-retranslating', overwrite && localizedCount > 0);
+            languageOption.classList.toggle('is-existing', localizedCount > 0 && !defaultForAll);
+            languageOption.classList.toggle('is-retranslating', willReplaceExisting);
             languageOption.classList.toggle('is-source', defaultCount > 0);
             languageOption.classList.toggle('is-provider-unavailable', providerUnavailable);
             languageOption.classList.toggle(
